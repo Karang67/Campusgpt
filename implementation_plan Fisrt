@@ -1,0 +1,452 @@
+# CampusGPT — AI-Powered University Knowledge Assistant
+> ⚡ Updated: JavaScript (no TypeScript)
+## Implementation Plan
+
+---
+
+## Overview
+
+CampusGPT is a production-ready, enterprise-grade SaaS platform for universities. It provides AI-powered knowledge access through RAG, OCR, voice, and multi-role dashboards. The system is architected for scalability, security, and maintainability.
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **External Services Required**: You will need API keys for the following before the AI features work:
+> - **OpenAI API Key** (GPT-4o + Embeddings)
+> - **MongoDB Atlas** connection string (free tier available)
+> - **Cloudinary** API key (file storage)
+> - **SendGrid or Nodemailer** SMTP (email OTP/reset)
+> - **Redis** (local Docker or Redis Cloud free tier)
+> - **HuggingFace API** (optional, for open-source models)
+>
+> I will generate `.env.example` files for all of these.
+
+> [!WARNING]
+> **Scope Management**: This is one of the largest possible SaaS projects. I will build it **phase by phase**, each phase being fully functional and commit-ready. The full build will take many sequential sessions. Each phase will be confirmed with you before moving on.
+
+> [!IMPORTANT]
+> **ChromaDB**: ChromaDB requires a Python runtime. I'll integrate it via the ChromaDB HTTP server (Docker container), accessed from Node.js via REST. This avoids Python in the Node codebase.
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> **University Branding**: Should the landing page have a generic "CampusGPT" brand, or should Super Admin be able to white-label it (custom logo/name per university)? *(I'll implement both — generic brand with Super Admin white-labeling support.)*
+
+> [!IMPORTANT]
+> **Email Provider**: Which email provider do you want for OTP/password reset?
+> - Nodemailer + Gmail SMTP (easy, free)
+> - SendGrid (production-grade, free tier)
+> *(I'll default to Nodemailer + Gmail, but make it swappable.)*
+
+> [!IMPORTANT]
+> **Deployment Target**: Docker Compose locally + ready for cloud (AWS/GCP/Railway/Render)? *(Yes, I'll include Docker Compose + Nginx config + GitHub Actions CI/CD.)*
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        NGINX Reverse Proxy                   │
+├───────────────────┬─────────────────────────────────────────┤
+│   React Frontend  │            Node.js Backend               │
+│   (Vite + JS)     │          (Express + JavaScript)          │
+│   Port: 5173      │              Port: 5000                  │
+├───────────────────┼─────────────────────────────────────────┤
+│   Zustand Store   │  ┌──────────┬──────────┬──────────────┐ │
+│   React Query     │  │ MongoDB  │  Redis   │  ChromaDB    │ │
+│   Axios           │  │  Atlas   │  Cache   │  Vector DB   │ │
+│   Framer Motion   │  └──────────┴──────────┴──────────────┘ │
+│   Shadcn UI       │  ┌──────────┬──────────┬──────────────┐ │
+│   TipTap          │  │ OpenAI   │Cloudinary│  Socket.io   │ │
+│   Recharts        │  │  GPT/EMB │  Files   │  Real-time   │ │
+└───────────────────┴──┴──────────┴──────────┴──────────────┘
+```
+
+---
+
+## Project Structure
+
+```
+CampusGPT/
+├── client/                          # React 19 + Vite + JavaScript (JSX)
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── ui/                  # Shadcn UI components
+│   │   │   ├── common/              # Shared components
+│   │   │   ├── layout/              # Layout components
+│   │   │   └── charts/              # Recharts components
+│   │   ├── features/
+│   │   │   ├── auth/                # Login, Register, OTP, Reset
+│   │   │   ├── chat/                # AI Chat + PDF Chat
+│   │   │   ├── dashboard/           # All role dashboards
+│   │   │   ├── documents/           # Document management
+│   │   │   ├── attendance/          # Attendance advisor
+│   │   │   ├── planner/             # Study planner
+│   │   │   ├── placement/           # Placement assistant
+│   │   │   ├── analytics/           # AI analytics
+│   │   │   ├── admin/               # Admin panel
+│   │   │   ├── superadmin/          # Super admin panel
+│   │   │   ├── notifications/       # Notifications
+│   │   │   ├── profile/             # User profile
+│   │   │   └── landing/             # Landing page
+│   │   ├── hooks/                   # Reusable custom hooks
+│   │   ├── store/                   # Zustand stores
+│   │   ├── services/                # Axios API services
+│   │   ├── utils/                   # Utilities
+│   │   ├── lib/                     # Config (query client, axios)
+│   │   ├── router/                  # React Router config
+│   │   ├── styles/                  # Global styles
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── tailwind.config.js
+│   ├── vite.config.js
+│   └── jsconfig.json
+│
+├── server/                          # Node.js + Express + JavaScript (ESM)
+│   ├── src/
+│   │   ├── config/                  # DB, Redis, Cloudinary, AI config
+│   │   ├── controllers/             # Route controllers
+│   │   ├── middleware/              # Auth, RBAC, rate-limit, error
+│   │   ├── models/                  # Mongoose models
+│   │   ├── routes/                  # Express route definitions
+│   │   ├── services/                # Business logic services
+│   │   │   ├── auth/
+│   │   │   ├── ai/
+│   │   │   │   ├── rag/             # RAG pipeline
+│   │   │   │   ├── ocr/             # OCR module
+│   │   │   │   ├── notes/           # Notes generator
+│   │   │   │   ├── questions/       # Question generator
+│   │   │   │   ├── voice/           # Whisper STT + TTS
+│   │   │   │   └── analytics/       # AI analytics
+│   │   │   ├── documents/
+│   │   │   ├── notifications/
+│   │   │   └── search/
+│   │   ├── repositories/            # Data access layer
+│   │   ├── utils/                   # Helpers, validators
+│   │   ├── socket/                  # Socket.io handlers
+│   │   └── app.js / server.js
+│   ├── tests/
+│   ├── logs/
+│   └── package.json
+│
+├── docker-compose.yml               # Full stack orchestration
+├── nginx/nginx.conf                 # Reverse proxy config
+├── .github/workflows/               # CI/CD pipelines
+├── docs/                            # Documentation
+│   ├── README.md
+│   ├── API.md
+│   ├── ARCHITECTURE.md
+│   ├── DEPLOYMENT.md
+│   ├── ENV.md
+│   └── diagrams/
+└── .env.example
+```
+
+---
+
+## Database Models (MongoDB)
+
+| Model | Key Fields |
+|-------|-----------|
+| `User` | id, name, email, password, role, department, isVerified, isActive, otp, refreshTokens, sessions |
+| `Department` | id, name, code, hod, faculty[], settings |
+| `Document` | id, title, type, url, department, uploadedBy, status, chunks[], tags, visibility |
+| `DocumentChunk` | id, documentId, content, embedding, metadata, pageNumber |
+| `ChatSession` | id, userId, title, messages[], context, model |
+| `Message` | id, sessionId, role, content, citations[], audioUrl |
+| `Notification` | id, userId, type, title, message, read, metadata |
+| `AuditLog` | id, userId, action, resource, details, ip, timestamp |
+| `ActivityLog` | id, userId, type, description, metadata, timestamp |
+| `AttendanceRecord` | id, studentId, subject, present, absent, total |
+| `StudyPlan` | id, studentId, subjects[], schedule, examDates |
+| `FeatureFlag` | id, key, enabled, roles[], description |
+| `SystemSettings` | id, key, value, category |
+| `ApiKey` | id, service, key (encrypted), addedBy, lastUsed |
+| `Theme` | id, name, colors, fonts, activeFor |
+| `Announcement` | id, title, content, targetRoles, department, createdBy |
+
+---
+
+## API Routes Summary
+
+### Auth (`/api/auth`)
+- `POST /register` — Register with email OTP
+- `POST /verify-otp` — Verify OTP
+- `POST /login` — Login + JWT
+- `POST /refresh-token` — Rotate JWT
+- `POST /logout` — Invalidate token
+- `POST /forgot-password` — Send reset link
+- `POST /reset-password` — Reset with token
+- `GET /me` — Get current user
+- `PUT /me` — Update profile
+
+### AI Chat (`/api/chat`)
+- `POST /sessions` — Create chat session
+- `GET /sessions` — Get all sessions
+- `GET /sessions/:id` — Get session + messages
+- `POST /sessions/:id/message` — Send message (streaming SSE)
+- `DELETE /sessions/:id` — Delete session
+- `POST /voice-input` — Whisper STT
+- `POST /pdf-chat` — Chat with uploaded PDF
+
+### Documents (`/api/documents`)
+- `POST /upload` — Upload file (Cloudinary)
+- `GET /` — List documents (with filters)
+- `GET /:id` — Get document
+- `DELETE /:id` — Delete document
+- `PUT /:id` — Update metadata
+- `GET /:id/preview` — Preview document
+- `POST /:id/process` — Trigger RAG processing
+
+### AI Tools (`/api/ai`)
+- `POST /notes` — Generate notes
+- `POST /questions` — Generate question paper
+- `POST /summarize` — Summarize document
+- `POST /study-plan` — Generate study plan
+- `POST /attendance-predict` — Predict attendance
+- `POST /resume-analyze` — Analyze resume
+- `POST /ocr` — OCR extraction
+
+### Users (`/api/users`) — Admin+
+- Full CRUD for user management
+
+### Departments (`/api/departments`) — Admin+
+- Full CRUD
+
+### Analytics (`/api/analytics`) — Faculty+
+- AI usage, document stats, user activity
+
+### Admin (`/api/admin`)
+- Dashboard stats, audit logs, system settings
+
+### Super Admin (`/api/superadmin`)
+- Feature flags, API keys, themes, CMS, role/permission builder
+
+### Notifications (`/api/notifications`)
+- Get, mark read, delete
+
+---
+
+## Implementation Phases
+
+### Phase 1 — Foundation & Infrastructure
+- Project scaffolding (client + server)
+- JavaScript (ESM) configuration with JSDoc for IDE hints
+- Environment setup
+- MongoDB connection + base models
+- Redis setup
+- Docker Compose (Mongo, Redis, ChromaDB, server, client, nginx)
+- Winston logging
+- Error handling middleware
+- Base Express app with security middleware (Helmet, CORS, rate-limit, XSS, CSRF)
+
+### Phase 2 — Authentication System
+- User model with RBAC
+- Register → OTP Email Verification → Login flow
+- JWT (access + refresh token rotation)
+- Forgot/Reset password
+- Session management + multi-device login
+- Account lock after failed attempts
+- Auth middleware + RBAC permission middleware
+- Remember Me functionality
+
+### Phase 3 — Landing Page & Auth UI
+- Beautiful landing page (glassmorphism, animations)
+- Pricing, Features, About, Contact, FAQ pages
+- Login / Register / Verify OTP / Forgot Password UI
+- Dark/Light mode system
+- Responsive layout
+
+### Phase 4 — Core Dashboard Shells
+- Student Dashboard
+- Faculty Dashboard
+- HOD Dashboard
+- Admin Dashboard
+- Super Admin Dashboard
+- Sidebar + Navbar per role
+- Protected routes with RBAC
+- Skeleton loaders + empty states
+
+### Phase 5 — Document Management System
+- File upload to Cloudinary
+- Document model + metadata
+- Admin document management UI
+- Faculty upload interface
+- Document preview, download, delete
+- Version history
+- Approval workflow (HOD approve)
+- Tags, categories, department visibility
+
+### Phase 6 — RAG Pipeline
+- PDF/DOCX/TXT text extraction
+- OCR for scanned docs/images
+- Text chunking strategy
+- OpenAI embeddings
+- ChromaDB vector store
+- Semantic + hybrid search
+- Metadata filtering
+
+### Phase 7 — AI Chat
+- Chat session management
+- Streaming SSE responses
+- Conversation memory (LangChain)
+- RAG-powered answers with citations
+- Suggested questions
+- Typing animation
+- Chat history UI
+- Multi-language support
+
+### Phase 8 — AI Tools
+- AI Notes Generator
+- Question Paper Generator
+- PDF Chat
+- Study Planner
+- Attendance Advisor
+- AI Syllabus Assistant
+- TipTap editor for generated content
+
+### Phase 9 — Voice Assistant
+- Whisper STT integration
+- TTS output
+- Voice chat UI
+- Continuous conversation mode
+
+### Phase 10 — Placement Assistant & Resume Analyzer
+- Resume upload + AI analysis
+- ATS score, skill gap, suggestions
+- Interview question generator
+- DSA roadmap
+- Resume builder UI
+
+### Phase 11 — Admin & Super Admin Panels
+- User management
+- Department management
+- Audit logs viewer
+- Feature flags UI
+- Theme builder
+- API key manager
+- CMS / Landing page builder
+- Role & permission builder
+- System health dashboard
+- Maintenance mode
+
+### Phase 12 — Analytics & Real-time
+- AI analytics (most asked, popular subjects)
+- Recharts dashboards
+- Socket.io notifications
+- Live announcements
+- Real-time document updates
+
+### Phase 13 — Search System
+- Semantic search UI
+- Keyword + vector hybrid search
+- Filters, suggestions
+- Recent + trending searches
+
+### Phase 14 — Profile, Settings, Notifications
+- User profile page
+- Account settings
+- Notification center
+- Activity history timeline
+
+### Phase 15 — Testing, CI/CD & Documentation
+- Unit tests (Vitest + Jest)
+- Integration tests
+- API tests
+- GitHub Actions pipeline
+- Full documentation (README, API docs, Architecture, Deployment)
+- ER diagram, flow charts, sequence diagrams
+
+---
+
+## Security Implementation
+
+| Layer | Measure |
+|-------|---------|
+| API | Rate limiting (express-rate-limit) |
+| Headers | Helmet.js |
+| XSS | xss-clean + sanitize-html |
+| CSRF | csurf or double-submit cookie |
+| Input | Joi/Zod validation on all endpoints |
+| Auth | JWT (short-lived) + Refresh rotation |
+| Passwords | bcrypt (cost 12) |
+| Tokens | Secure HttpOnly cookies |
+| RBAC | Permission middleware on every route |
+| Logs | All actions logged to AuditLog |
+| Files | Cloudinary secure URLs, type validation |
+| DB | Mongoose sanitization |
+
+---
+
+## Verification Plan
+
+### Automated Tests
+```bash
+# Frontend (Vitest)
+cd client && npm run test
+
+# Backend unit tests (Jest)
+cd server && npm run test
+
+# Backend integration tests
+cd server && npm run test:integration
+
+# API tests (Supertest)
+cd server && npm run test:api
+```
+
+### Manual Verification
+1. Register as Student → verify OTP → login → access AI Chat
+2. Upload PDF as Faculty → RAG processes it → Student asks question → answer with citation
+3. Admin creates user → assigns Faculty role → Faculty sees faculty dashboard
+4. Super Admin toggles feature flag → feature disappears for target role
+5. Voice input → Whisper transcribes → GPT answers → TTS plays response
+6. Audit log captures all above actions
+
+---
+
+## Estimated Build Order & Sessions
+
+| Phase | Description | Complexity |
+|-------|-------------|------------|
+| 1 | Foundation + Docker | High |
+| 2 | Auth System (Backend) | High |
+| 3 | Landing + Auth UI | High |
+| 4 | Dashboard Shells | Medium |
+| 5 | Document Management | Medium |
+| 6 | RAG Pipeline | Very High |
+| 7 | AI Chat | High |
+| 8 | AI Tools | High |
+| 9 | Voice Assistant | Medium |
+| 10 | Placement + Resume | Medium |
+| 11 | Admin + Super Admin | High |
+| 12 | Analytics + Real-time | Medium |
+| 13 | Search System | Medium |
+| 14 | Profile + Settings | Low |
+| 15 | Tests + Docs + CI/CD | High |
+
+> [!NOTE]
+> I will build each phase fully and functionally. I'll begin with **Phase 1** immediately upon your approval.
+
+---
+
+## Ready to Build
+
+Upon your approval, I will:
+1. ✅ Scaffold the entire project structure
+2. ✅ Set up all config files (Vite, TypeScript, Tailwind, ESLint)
+3. ✅ Set up Docker Compose with all services
+4. ✅ Write the base Express server with all security middleware
+5. ✅ Connect MongoDB + Redis
+6. ✅ Set up Winston logging
+7. ✅ Create all `.env.example` files
+8. ✅ Write base Mongoose models
+
+**Say "Proceed" or "Start Phase 1" to begin building.**
