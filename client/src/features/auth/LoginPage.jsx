@@ -244,10 +244,25 @@ export default function LoginPage() {
           </p>
 
           {/* Demo credentials hint */}
-          <div className="mt-6 p-3 bg-white/[0.03] border border-white/5 rounded-xl">
-            <p className="text-[10px] text-gray-600 text-center leading-relaxed">
-              Demo: <span className="text-gray-500">student@campus.edu</span> / <span className="text-gray-500">password123</span>
-            </p>
+          <div className="mt-6 p-4 bg-white/[0.03] border border-white/8 rounded-xl space-y-2">
+            <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider text-center mb-3">Demo Accounts — Password: <span className="text-indigo-400">CampusGPT@123</span></p>
+            {[
+              { role: "🎓 Student",    email: "student@campusgpt.edu" },
+              { role: "👨‍🏫 Faculty",   email: "faculty.cs@campusgpt.edu" },
+              { role: "🏛️ HOD",        email: "hod.cs@campusgpt.edu" },
+              { role: "🔐 Admin",      email: "admin@campusgpt.edu" },
+              { role: "👑 Super Admin",email: "superadmin@campusgpt.edu" },
+            ].map(({ role, email }) => (
+              <button
+                key={email}
+                type="button"
+                onClick={() => { setEmail(email); setPassword("CampusGPT@123"); }}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/20 transition group cursor-pointer"
+              >
+                <span className="text-[10px] text-gray-400 group-hover:text-indigo-300">{role}</span>
+                <span className="text-[10px] text-gray-600 group-hover:text-gray-400">{email}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>

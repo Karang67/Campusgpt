@@ -7,6 +7,8 @@ const connectRedis = async () => {
   try {
     redisClient = createClient({
       url: process.env.REDIS_URL || "redis://localhost:6379",
+      // Force RESP2 for Redis v5 compatibility (v5 doesn't support HELLO 3)
+      RESP: 2,
       socket: {
         reconnectStrategy: (retries) => {
           if (retries > 3) {

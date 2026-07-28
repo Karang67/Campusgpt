@@ -17,7 +17,7 @@ import { validate } from "../middleware/validate.js";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: process.env.NODE_ENV === "development" ? 200 : 20,
   message: { success: false, message: "Too many auth attempts, please try again in 15 minutes." },
 });
 import {
