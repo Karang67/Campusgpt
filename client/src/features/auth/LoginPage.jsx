@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore.js";
+import { toast } from "react-hot-toast";
 import {
   Eye, EyeOff, Loader2, ArrowRight, GraduationCap,
   Brain, FileText, Shield, Sparkles, ChevronRight,
@@ -32,11 +33,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    clearError();
     if (isAuthenticated) {
-      window.location.href = "/dashboard";
+      navigate("/dashboard", { replace: true });
     }
-  }, [isAuthenticated, clearError]);
+  }, [isAuthenticated, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,9 +60,13 @@ export default function LoginPage() {
 
     try {
       await login(email, password, false);
-      window.location.href = "/dashboard";
+      toast.success("Successfully logged in!");
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       console.error("Login failed:", err);
+      const errMsg = err.message || error || "Login failed. Please check backend connection.";
+      setFormError(errMsg);
+      toast.error(errMsg);
     }
   };
 
@@ -256,7 +260,22 @@ export default function LoginPage() {
               <button
                 key={email}
                 type="button"
-                onClick={() => { setEmail(email); setPassword("CampusGPT@123"); }}
+                onClick={async () => {
+                  setEmail(email);
+                  setPassword("CampusGPT@123");
+                  clearError();
+                  setFormError("");
+                  try {
+                    await login(email, "CampusGPT@123", false);
+                    toast.success(`Welcome as ${role}!`);
+                    navigate("/dashboard", { replace: true });
+                  } catch (err) {
+                    console.error("Demo login failed:", err);
+                    const msg = err.message || "Demo login failed";
+                    setFormError(msg);
+                    toast.error(msg);
+                  }
+                }}
                 className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-indigo-500/10 border border-white/5 hover:border-indigo-500/20 transition group cursor-pointer"
               >
                 <span className="text-[10px] text-gray-400 group-hover:text-indigo-300">{role}</span>

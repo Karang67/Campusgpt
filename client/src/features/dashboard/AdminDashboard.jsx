@@ -32,6 +32,7 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview"); // overview | users | departments
   const [search, setSearch] = useState("");
   const [editingUser, setEditingUser] = useState(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -72,6 +73,17 @@ export default function AdminDashboard() {
       toast.success(`User ${isActive ? "deactivated" : "activated"}`);
     } catch {
       toast.error("Failed to update user status");
+    }
+  };
+
+  const handleDeleteUser = async (userId) => {
+    try {
+      await adminApi.deleteUser(userId);
+      setUsers((prev) => prev.filter((u) => u._id !== userId));
+      setDeleteConfirmId(null);
+      toast.success("User deleted successfully!");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to delete user");
     }
   };
 
@@ -221,11 +233,35 @@ export default function AdminDashboard() {
                               </button>
                               <button
                                 onClick={() => toggleUserStatus(u._id, u.isActive)}
-                                className={`p-1.5 rounded-lg transition ${u.isActive ? "text-gray-400 hover:text-red-400 hover:bg-red-500/10" : "text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10"}`}
+                                className={`p-1.5 rounded-lg transition ${u.isActive ? "text-gray-400 hover:text-amber-400 hover:bg-amber-500/10" : "text-gray-400 hover:text-emerald-400 hover:bg-emerald-500/10"}`}
                                 title={u.isActive ? "Deactivate" : "Activate"}
                               >
                                 {u.isActive ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
                               </button>
+                              {deleteConfirmId === u._id ? (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    onClick={() => handleDeleteUser(u._id)}
+                                    className="px-2 py-0.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition"
+                                  >
+                                    Confirm Delete?
+                                  </button>
+                                  <button
+                                    onClick={() => setDeleteConfirmId(null)}
+                                    className="px-2 py-0.5 bg-white/10 hover:bg-white/20 text-gray-300 text-xs rounded-lg transition"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => setDeleteConfirmId(u._id)}
+                                  className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition"
+                                  title="Delete user"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

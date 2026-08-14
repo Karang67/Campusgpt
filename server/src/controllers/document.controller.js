@@ -94,7 +94,8 @@ export const getAllDocuments = asyncHandler(async (req, res) => {
     Document.find(query)
       .populate("uploadedBy", "name email role")
       .populate("department", "name code")
-      .skip(skip).limit(parseInt(limit)).sort({ createdAt: -1 }),
+      .skip(skip).limit(parseInt(limit)).sort({ createdAt: -1 })
+      .lean(),
     Document.countDocuments(query),
   ]);
 

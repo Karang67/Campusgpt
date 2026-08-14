@@ -11,11 +11,13 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    console.log("[SERVER] Starting CampusGPT Server initialization...");
     // Connect to MongoDB
     await connectDB();
+    console.log("[SERVER] MongoDB connected successfully.");
 
-    // Connect to Redis (non-fatal)
-    await connectRedis();
+    // Connect to Redis (non-blocking, non-fatal)
+    connectRedis().catch((err) => logger.warn(`Redis init ignored: ${err.message}`));
 
     // Configure Cloudinary
     connectCloudinary();
@@ -28,6 +30,7 @@ const startServer = async () => {
 
     // Start listening
     server.listen(PORT, () => {
+      console.log(`🚀 CampusGPT Server running on port ${PORT} [${process.env.NODE_ENV}]`);
       logger.info(`🚀 CampusGPT Server running on port ${PORT} [${process.env.NODE_ENV}]`);
     });
 

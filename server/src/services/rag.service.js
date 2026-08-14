@@ -2,7 +2,7 @@
  * RAG Service — Document processing pipeline
  * Handles: text extraction → chunking → embedding → ChromaDB storage
  */
-import { OpenAIEmbeddings } from "@langchain/openai";
+import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { ChromaClient } from "chromadb";
 import { PDFParse } from "pdf-parse";
@@ -86,10 +86,9 @@ export async function chunkText(text) {
 
 // ─── Embedding ────────────────────────────────────────────────────────────────
 
-const embeddingsModel = new OpenAIEmbeddings({
-  openAIApiKey: process.env.OPENAI_API_KEY,
-  modelName: "text-embedding-3-small",
-  batchSize: 512,
+const embeddingsModel = new GoogleGenerativeAIEmbeddings({
+  apiKey: process.env.GEMINI_API_KEY,
+  modelName: "text-embedding-004",
 });
 
 /**

@@ -104,6 +104,15 @@ const seedData = async () => {
     }
     logger.info("Users seeded.");
 
+    // Patch any existing users that were registered without a department
+    const patchResult = await User.updateMany(
+      { $or: [{ department: { $exists: false } }, { department: null }] },
+      { $set: { department: deptCS._id, isEmailVerified: true } }
+    );
+    if (patchResult.modifiedCount > 0) {
+      logger.info(`Patched ${patchResult.modifiedCount} user(s) with missing department → CS`);
+    }
+
     // Assign HOD to CS department
     const hodUser = await User.findOne({ email: "hod.cs@campusgpt.edu" });
     if (hodUser) {

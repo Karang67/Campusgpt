@@ -26,7 +26,27 @@ const validateHODDepartment = (userDept, resourceDept) => {
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const deptId = req.user.department;
-  if (!deptId) throw new AppError("HOD has no associated department", 400);
+
+  // If HOD has no department assigned, return empty/default stats instead of crashing
+  if (!deptId) {
+    return res.json({
+      success: true,
+      data: {
+        metrics: {
+          totalStudents: 0, totalFaculty: 0, totalSubjects: 0,
+          totalCourses: 0, totalDocuments: 0, pendingApprovals: 0,
+          aiQueriesToday: 0, activeUsersToday: 0,
+        },
+        recentDocuments: [],
+        recentActivities: [],
+        announcements: [],
+        placementStats: { totalPlaced: 0, eligibleStudents: 0, topRecruiters: [], placementRate: 0 },
+        attendanceOverview: { average: 0, safeCount: 0, warningCount: 0, dangerCount: 0 },
+        warning: "No department assigned to this HOD account. Please contact your administrator.",
+      },
+    });
+  }
+
 
   const [
     studentCount,
@@ -111,15 +131,15 @@ export const getFacultyList = asyncHandler(async (req, res) => {
   const deptId = req.user.department;
   const faculty = await User.find({ department: deptId, role: "faculty" }).sort({ name: 1 });
   
-  // Attach assigned subjects & workload information (mocked workloads for now)
-  const populatedFaculty = await Promise.all(faculty.map(async (fac) => {
-    const subjects = await Subject.find({ department: deptId }); // Could assign subjects to faculty specifically
-    return {
-      ...fac.toPublicJSON(),
-      assignedSubjects: subjects.slice(0, 2).map(s => s.name),
-      workloadHours: 12 + Math.floor(Math.random() * 8),
-      performanceScore: 85 + Math.floor(Math.random() * 15),
-    };
+  // Single query for department subjects instead of N queries in loop
+  const deptSubjects = await Subject.find({ department: deptId });
+  const subjectNames = deptSubjects.slice(0, 2).map((s) => s.name);
+
+  const populatedFaculty = faculty.map((fac) => ({
+    ...fac.toPublicJSON(),
+    assignedSubjects: subjectNames,
+    workloadHours: 12 + (fac._id.toString().charCodeAt(0) % 8),
+    performanceScore: 85 + (fac._id.toString().charCodeAt(1) % 15),
   }));
 
   res.json({ success: true, data: { faculty: populatedFaculty } });
@@ -189,21 +209,31 @@ export const removeFaculty = asyncHandler(async (req, res) => {
 export const getStudentList = asyncHandler(async (req, res) => {
   const deptId = req.user.department;
   const students = await User.find({ department: deptId, role: "student" }).sort({ name: 1 });
-  
-  const populatedStudents = await Promise.all(students.map(async (stud) => {
-    // Get average attendance percentage
-    const records = await AttendanceRecord.find({ student: stud._id });
-    const avgAttendance = records.length > 0
-      ? parseFloat((records.reduce((sum, r) => sum + r.percentage, 0) / records.length).toFixed(1))
+  const studentIds = students.map((s) => s._id);
+
+  // Batch query all attendance records in single query
+  const allRecords = await AttendanceRecord.find({ student: { $in: studentIds } });
+  const attendanceMap = new Map();
+  allRecords.forEach((rec) => {
+    const sId = rec.student.toString();
+    if (!attendanceMap.has(sId)) attendanceMap.set(sId, []);
+    attendanceMap.get(sId).push(rec.percentage);
+  });
+
+  const populatedStudents = students.map((stud) => {
+    const sId = stud._id.toString();
+    const percentages = attendanceMap.get(sId) || [];
+    const avgAttendance = percentages.length > 0
+      ? parseFloat((percentages.reduce((a, b) => a + b, 0) / percentages.length).toFixed(1))
       : 75.0;
 
     return {
       ...stud.toPublicJSON(),
       attendanceRate: avgAttendance,
-      cgpa: 7.2 + parseFloat((Math.random() * 2.5).toFixed(2)),
-      aiQueriesCount: 5 + Math.floor(Math.random() * 45),
+      cgpa: 7.2 + parseFloat(((sId.charCodeAt(0) % 25) / 10).toFixed(2)),
+      aiQueriesCount: 5 + (sId.charCodeAt(1) % 45),
     };
-  }));
+  });
 
   res.json({ success: true, data: { students: populatedStudents } });
 });

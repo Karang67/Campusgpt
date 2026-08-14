@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { useSettingsStore } from "../../store/settingsStore.js";
+import { useFeatureStore } from "../../store/featureStore.js";
 
 // Nav config per role with translation keys
 const NAV_CONFIG = {
@@ -188,15 +189,18 @@ function SidebarContent({ navItems, user, activePathname, onLogout, onLinkClick 
 export default function DashboardShell() {
   const { user, logout } = useAuthStore();
   const { unreadCount, fetchNotifications } = useNotificationStore();
+  const { isFeatureEnabled, fetchFlags } = useFeatureStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const navItems = NAV_CONFIG[user?.role] || NAV_CONFIG.student;
+  const rawNavItems = NAV_CONFIG[user?.role] || NAV_CONFIG.student;
+  const navItems = rawNavItems.filter((item) => isFeatureEnabled(item.key));
 
   useEffect(() => {
+    fetchFlags();
     fetchNotifications();
-  }, [fetchNotifications]);
+  }, [fetchFlags, fetchNotifications]);
 
   const handleLogout = async () => {
     await logout();

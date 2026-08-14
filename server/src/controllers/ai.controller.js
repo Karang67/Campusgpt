@@ -150,24 +150,16 @@ export const generateFlashcards = asyncHandler(async (req, res) => {
   const { topic, subject, count = 10 } = req.body;
   if (!topic || !subject) throw new AppError("topic and subject are required", 400);
 
-  const OpenAI = (await import("openai")).default;
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  const { GoogleGenerativeAI } = await import("@google/generative-ai");
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      {
-        role: "user",
-        content: `Generate ${count} flashcards for "${topic}" in ${subject}. 
-Return JSON: {"flashcards": [{"front": "question", "back": "answer"}]}`,
-      },
-    ],
-    temperature: 0.4,
-    max_tokens: 2000,
-    response_format: { type: "json_object" },
-  });
-
-  const parsed = JSON.parse(response.choices[0].message.content);
+  const result = await model.generateContent(
+    `Generate ${count} flashcards for "${topic}" in ${subject}. ` +
+    `Return ONLY valid JSON (no markdown): {"flashcards": [{"front": "question", "back": "answer"}]}`
+  );
+  const text = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+  const parsed = JSON.parse(text);
   res.json({ success: true, data: parsed });
 });
 
@@ -175,24 +167,16 @@ export const analyzeNotice = asyncHandler(async (req, res) => {
   const { noticeText } = req.body;
   if (!noticeText) throw new AppError("noticeText is required", 400);
 
-  const OpenAI = (await import("openai")).default;
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      {
-        role: "system",
-        content: "Extract and summarize key information from university notices. Return JSON with: summary, keyDates, actionRequired, targetAudience.",
-      },
-      { role: "user", content: noticeText },
-    ],
-    temperature: 0.2,
-    max_tokens: 800,
-    response_format: { type: "json_object" },
+  const { GoogleGenerativeAI } = await import("@google/generative-ai");
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  const model = genAI.getGenerativeModel({
+    model: "gemini-2.0-flash",
+    systemInstruction: "Extract and summarize key information from university notices. Return ONLY valid JSON (no markdown) with: summary, keyDates, actionRequired, targetAudience.",
   });
 
-  res.json({ success: true, data: JSON.parse(response.choices[0].message.content) });
+  const result = await model.generateContent(noticeText);
+  const text = result.response.text().replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+  res.json({ success: true, data: JSON.parse(text) });
 });
 
 export const trackSyllabus = asyncHandler(async (req, res) => {
@@ -200,19 +184,9 @@ export const trackSyllabus = asyncHandler(async (req, res) => {
 });
 
 export const textToSpeech = asyncHandler(async (req, res) => {
-  const { text, voice = "nova" } = req.body;
+  const { text } = req.body;
   if (!text) throw new AppError("text is required", 400);
-
-  const OpenAI = (await import("openai")).default;
-  const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-  const mp3 = await openai.audio.speech.create({
-    model: "tts-1",
-    voice,
-    input: text.slice(0, 4096),
-  });
-
-  const buffer = Buffer.from(await mp3.arrayBuffer());
-  res.set({ "Content-Type": "audio/mpeg", "Content-Length": buffer.length });
-  res.send(buffer);
+  // TTS is handled client-side via the Web Speech API.
+  // Return the text so the client can use the browser's built-in speech synthesis.
+  res.status(501).json({ success: false, message: "Server-side TTS not available. Use browser Web Speech API.", text });
 });

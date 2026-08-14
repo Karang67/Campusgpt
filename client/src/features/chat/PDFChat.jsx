@@ -115,7 +115,7 @@ export default function PDFChat() {
 
     try {
       const token = localStorage.getItem("token");
-      const url = `${import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"}/chat/pdf`;
+      const url = `/api/v1/chat/pdf`;
 
       // Use FormData as endpoint has upload.single("file") middleware
       const formData = new FormData();

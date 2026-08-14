@@ -6,28 +6,29 @@ let redisClient = null;
 const connectRedis = async () => {
   try {
     redisClient = createClient({
-      url: process.env.REDIS_URL || "redis://localhost:6379",
-      // Force RESP2 for Redis v5 compatibility (v5 doesn't support HELLO 3)
+      url: process.env.REDIS_URL || "redis://127.0.0.1:6379",
       RESP: 2,
       socket: {
-        reconnectStrategy: (retries) => {
-          if (retries > 3) {
-            return false; // Stop reconnecting and fail
-          }
-          return Math.min(retries * 100, 1000);
-        },
+        connectTimeout: 1500,
+        reconnectStrategy: false,
       },
     });
 
-    redisClient.on("error", (err) => logger.error(`Redis error: ${err.message}`));
-    redisClient.on("connect", () => logger.info("✅ Redis connected"));
-    redisClient.on("reconnecting", () => logger.warn("⚠️  Redis reconnecting..."));
+    redisClient.on("error", (err) => {
+      // Suppress unhandled redis error events when offline
+    });
 
     await redisClient.connect();
+    logger.info("✅ Redis connected");
     return redisClient;
   } catch (error) {
-    logger.error(`❌ Redis connection failed: ${error.message}`);
-    // Non-fatal: app can run without Redis (degraded caching)
+    logger.warn(`⚠️  Redis connection skipped (running without Redis): ${error.message}`);
+    if (redisClient) {
+      try {
+        await redisClient.disconnect();
+      } catch {}
+      redisClient = null;
+    }
     return null;
   }
 };

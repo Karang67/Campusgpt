@@ -24,17 +24,244 @@
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
     --radius: 0.75rem;
+
+    /* ── Dynamic Theme Tokens ── */
+    --t-bg:      #07070f;
+    --t-card:    #0f0f1a;
+    --t-sidebar: #0b0b16;
+    --t-primary: #6366f1;
+    --t-primary-rgb: 99, 102, 241;
+    --t-from:    #6366f1;
+    --t-to:      #a855f7;
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   BASE STYLES
+═══════════════════════════════════════════════════════════════ */
+
 body {
-  background-color: #07070f;
+  background-color: var(--t-bg);
   color: #f8fafc;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow-x: hidden;
+  transition: background-color 0.4s ease;
 }
 
-/* Glassmorphism Styles */
+/* ═══════════════════════════════════════════════════════════════
+   THEME DEFINITIONS  (data-theme on <html>)
+═══════════════════════════════════════════════════════════════ */
+
+/* Default — Midnight Indigo (no attribute needed, uses :root) */
+
+/* Ocean Teal */
+html[data-theme="teal"] {
+  --t-bg:          #061212;
+  --t-card:        #0c1818;
+  --t-sidebar:     #081515;
+  --t-primary:     #14b8a6;
+  --t-primary-rgb: 20, 184, 166;
+  --t-from:        #14b8a6;
+  --t-to:          #0891b2;
+}
+
+/* Rose Gold */
+html[data-theme="rose"] {
+  --t-bg:          #110708;
+  --t-card:        #170b0d;
+  --t-sidebar:     #140809;
+  --t-primary:     #f43f5e;
+  --t-primary-rgb: 244, 63, 94;
+  --t-from:        #f43f5e;
+  --t-to:          #e879a0;
+}
+
+/* Forest Green */
+html[data-theme="green"] {
+  --t-bg:          #040d08;
+  --t-card:        #0a1610;
+  --t-sidebar:     #071209;
+  --t-primary:     #22c55e;
+  --t-primary-rgb: 34, 197, 94;
+  --t-from:        #22c55e;
+  --t-to:          #16a34a;
+}
+
+/* Solar Orange */
+html[data-theme="orange"] {
+  --t-bg:          #0f0804;
+  --t-card:        #180e06;
+  --t-sidebar:     #130a05;
+  --t-primary:     #f97316;
+  --t-primary-rgb: 249, 115, 22;
+  --t-from:        #f97316;
+  --t-to:          #d97706;
+}
+
+/* Royal Purple */
+html[data-theme="purple"] {
+  --t-bg:          #0a0411;
+  --t-card:        #100718;
+  --t-sidebar:     #0d0514;
+  --t-primary:     #a855f7;
+  --t-primary-rgb: 168, 85, 247;
+  --t-from:        #a855f7;
+  --t-to:          #7c3aed;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME-AWARE BACKGROUND OVERRIDES
+   Targets every hardcoded hex Tailwind class used in the app
+═══════════════════════════════════════════════════════════════ */
+
+/* Page / body backgrounds */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) body {
+  background-color: var(--t-bg) !important;
+}
+
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#07070f\],
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#0b0b16\],
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#0e0e18\] {
+  background-color: var(--t-bg) !important;
+}
+
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#0f0f1a\],
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#0c0c18\],
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#0d0d1a\] {
+  background-color: var(--t-card) !important;
+}
+
+/* Sidebar */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) aside.bg-\[\#0b0b16\],
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) aside {
+  background-color: var(--t-sidebar) !important;
+}
+
+/* Header backdrop */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-\[\#07070f\]\/90 {
+  background-color: color-mix(in srgb, var(--t-bg) 90%, transparent) !important;
+}
+
+/* Scrollbar */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) ::-webkit-scrollbar-track {
+  background: var(--t-bg);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME-AWARE ACCENT COLOUR OVERRIDES
+   Makes active states, buttons, badges & highlights use --t-primary
+═══════════════════════════════════════════════════════════════ */
+
+/* Active nav item */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-600\/15 {
+  background-color: rgba(var(--t-primary-rgb), 0.15) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .border-indigo-500\/25 {
+  border-color: rgba(var(--t-primary-rgb), 0.25) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .shadow-indigo-500\/10 {
+  --tw-shadow-color: rgba(var(--t-primary-rgb), 0.10) !important;
+}
+
+/* Text accents */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .text-indigo-400,
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .text-indigo-300 {
+  color: var(--t-primary) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .text-indigo-400\/60 {
+  color: rgba(var(--t-primary-rgb), 0.6) !important;
+}
+
+/* Notification badge */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-500 {
+  background-color: var(--t-primary) !important;
+}
+
+/* Button fills */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-600 {
+  background-color: var(--t-primary) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .hover\:bg-indigo-500:hover {
+  background-color: color-mix(in srgb, var(--t-primary) 85%, white) !important;
+}
+
+/* Semi-transparent fills */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-600\/20 {
+  background-color: rgba(var(--t-primary-rgb), 0.20) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-600\/30 {
+  background-color: rgba(var(--t-primary-rgb), 0.30) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-500\/10 {
+  background-color: rgba(var(--t-primary-rgb), 0.10) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-500\/10\/10 {
+  background-color: rgba(var(--t-primary-rgb), 0.10) !important;
+}
+
+/* Borders */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .border-indigo-500\/20,
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .border-indigo-500\/30 {
+  border-color: rgba(var(--t-primary-rgb), 0.25) !important;
+}
+
+/* Focus rings */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .focus\:border-indigo-500:focus {
+  border-color: var(--t-primary) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .ring-indigo-500\/30 {
+  --tw-ring-color: rgba(var(--t-primary-rgb), 0.30) !important;
+}
+
+/* Gradient buttons (from-indigo to-purple) */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .from-indigo-600 {
+  --tw-gradient-from: var(--t-from) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .to-purple-600 {
+  --tw-gradient-to: var(--t-to) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .from-indigo-500 {
+  --tw-gradient-from: var(--t-from) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .to-purple-500 {
+  --tw-gradient-to: var(--t-to) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .from-indigo-400 {
+  --tw-gradient-from: var(--t-from) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .to-purple-400 {
+  --tw-gradient-to: var(--t-to) !important;
+}
+
+/* Gradient text (logo "CampusGPT") */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-gradient-to-r.from-indigo-400 {
+  background-image: linear-gradient(to right, var(--t-from), var(--t-to)) !important;
+}
+
+/* Tab active state */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .bg-indigo-600\/20.border-indigo-500\/30 {
+  background-color: rgba(var(--t-primary-rgb), 0.20) !important;
+  border-color: rgba(var(--t-primary-rgb), 0.30) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .text-indigo-300 {
+  color: color-mix(in srgb, var(--t-primary) 70%, white) !important;
+}
+
+/* Shadow glows */
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .shadow-indigo-600\/20 {
+  --tw-shadow-color: rgba(var(--t-primary-rgb), 0.20) !important;
+}
+html[data-theme]:not([data-theme="indigo"]):not([data-theme="light"]) .glow-indigo {
+  box-shadow: 0 0 40px -10px rgba(var(--t-primary-rgb), 0.25) !important;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   GLASSMORPHISM STYLES
+═══════════════════════════════════════════════════════════════ */
+
 .glass-panel {
   background: rgba(15, 15, 26, 0.7);
   backdrop-filter: blur(12px);
@@ -52,77 +279,133 @@ body {
 
 .glass-card:hover {
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(99, 102, 241, 0.2);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 20px 0 rgba(99, 102, 241, 0.05);
+  border-color: rgba(var(--t-primary-rgb, 99, 102, 241), 0.2);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5), 0 0 20px 0 rgba(var(--t-primary-rgb, 99, 102, 241), 0.05);
 }
 
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+/* ═══════════════════════════════════════════════════════════════
+   CUSTOM SCROLLBARS
+═══════════════════════════════════════════════════════════════ */
 
-::-webkit-scrollbar-track {
-  background: #07070f;
-}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--t-bg, #07070f); }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-}
+/* ═══════════════════════════════════════════════════════════════
+   GLOW EFFECTS
+═══════════════════════════════════════════════════════════════ */
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
+.glow-indigo { box-shadow: 0 0 40px -10px rgba(var(--t-primary-rgb, 99, 102, 241), 0.2); }
+.glow-purple { box-shadow: 0 0 40px -10px rgba(139, 92, 246, 0.15); }
 
-/* Glow effects */
-.glow-indigo {
-  box-shadow: 0 0 40px -10px rgba(99, 102, 241, 0.15);
-}
+/* ═══════════════════════════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════════════════════════ */
 
-.glow-purple {
-  box-shadow: 0 0 40px -10px rgba(139, 92, 246, 0.15);
-}
-
-/* Custom animations */
 @keyframes pulse-slow {
   0%, 100% { opacity: 0.3; transform: scale(1); }
   50% { opacity: 0.5; transform: scale(1.05); }
 }
 
-.animate-pulse-slow {
-  animation: pulse-slow 8s infinite ease-in-out;
-}
+.animate-pulse-slow { animation: pulse-slow 8s infinite ease-in-out; }
 
-/* ─── Light Mode Overrides ────────────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════════════════
+   LIGHT MODE OVERRIDES
+═══════════════════════════════════════════════════════════════ */
+
+/* Body & root */
 html.light body {
   background-color: #f1f5f9 !important;
   color: #0f172a !important;
 }
 
-html.light .glass-panel,
-html.light .glass-card {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-color: rgba(0, 0, 0, 0.08) !important;
-  color: #0f172a !important;
-}
-
+/* All dark hex backgrounds → white/light */
 html.light .bg-\[\#07070f\],
 html.light .bg-\[\#0b0b16\],
+html.light .bg-\[\#0e0e18\],
 html.light .bg-\[\#0f0f1a\],
-html.light .bg-\[\#0e0e18\] {
+html.light .bg-\[\#0c0c18\],
+html.light .bg-\[\#0d0d1a\] {
   background-color: #ffffff !important;
   color: #0f172a !important;
 }
 
-html.light .border-white\/5,
-html.light .border-white\/8,
-html.light .border-white\/10 {
+/* Sidebar */
+html.light aside {
+  background-color: #ffffff !important;
   border-color: rgba(0, 0, 0, 0.08) !important;
 }
 
+/* Cards & panels */
+html.light .glass-panel,
+html.light .glass-card {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #0f172a !important;
+}
+
+/* Borders */
+html.light .border-white\/5,
+html.light .border-white\/8,
+html.light .border-white\/10,
+html.light .border-white\/15,
+html.light .border-white\/20,
+html.light .divide-white\/5 > * {
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Text */
 html.light .text-gray-400,
 html.light .text-gray-500 {
   color: #475569 !important;
 }
+html.light .text-gray-300 {
+  color: #64748b !important;
+}
+html.light .text-white {
+  color: #0f172a !important;
+}
+html.light .text-gray-100,
+html.light .text-gray-200 {
+  color: #1e293b !important;
+}
 
+/* Inputs & selects */
+html.light input,
+html.light select,
+html.light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
+html.light .bg-\[\#07070f\] input,
+html.light input.bg-\[\#07070f\] {
+  background-color: #f8fafc !important;
+}
+
+/* Header / navbar backdrop */
+html.light .bg-\[\#07070f\]\/90 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Semi-transparent dark fills */
+html.light .bg-white\/5,
+html.light .bg-white\/10 {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+}
+html.light .bg-white\/3 {
+  background-color: rgba(0, 0, 0, 0.02) !important;
+}
+
+/* Scrollbar */
+html.light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
+}

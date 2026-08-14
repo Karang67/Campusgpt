@@ -1,6 +1,7 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+// Use relative URL so requests go through Vite's proxy (avoids CORS issues)
+const API_URL = "/api/v1";
 
 const api = axios.create({
   baseURL: API_URL,
@@ -42,7 +43,7 @@ api.interceptors.response.use(
         const response = await axios.post(
           `${API_URL}/auth/refresh-token`,
           {},
-          { withCredentials: true }
+          { withCredentials: true, baseURL: "" }
         );
         const { accessToken } = response.data.data;
         

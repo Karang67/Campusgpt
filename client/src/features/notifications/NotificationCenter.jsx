@@ -13,13 +13,7 @@ const TYPE_CONFIG = {
   default: { icon: Bell, color: "text-purple-400 bg-purple-500/10 border-purple-500/20" },
 };
 
-const MOCK_NOTIFICATIONS = [
-  { _id: "1", type: "document_approved", title: "Document Approved", message: "Your uploaded notes 'OS Unit 3' have been approved by HOD.", read: false, createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString() },
-  { _id: "2", type: "document_uploaded", title: "New Document Available", message: "Prof. Meera Nair uploaded 'Data Structures Lab Manual' for your department.", read: false, createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString() },
-  { _id: "3", type: "system", title: "Study Plan Generated", message: "Your AI study plan for OS finals has been created successfully.", read: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString() },
-  { _id: "4", type: "document_rejected", title: "Document Needs Revision", message: "Your uploaded circular was rejected. Reason: Missing department seal.", read: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() },
-  { _id: "5", type: "default", title: "Placement Drive Alert", message: "TCS is conducting a campus drive next Friday. Eligibility: 60%+ aggregate.", read: true, createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString() },
-];
+
 
 export default function NotificationCenter() {
   const [notifications, setNotifications] = useState([]);

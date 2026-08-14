@@ -155,6 +155,7 @@ export default function UserManagement() {
   const [isLoading, setIsLoading] = useState(true);
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState([]);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -184,14 +185,44 @@ export default function UserManagement() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Deactivate this user? They will no longer be able to log in.")) {
-      try {
-        await api.delete(`/admin/users/${id}`);
-        toast.success("User deactivated");
-        fetchUsers();
-      } catch {
-        toast.error("Failed to deactivate user");
-      }
+    try {
+      await api.delete(`/admin/users/${id}`);
+      toast.success("User deleted successfully!");
+      setDeleteConfirmId(null);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Failed to delete user");
+    }
+  };
+
+  const handleToggleActive = async (user) => {
+    try {
+      await api.put(`/admin/users/${user._id}`, { isActive: !user.isActive });
+      toast.success(`User ${user.isActive ? "deactivated" : "activated"} successfully!`);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update user status");
+    }
+  };
+
+  const handleBulkAction = async (action) => {
+    if (selected.length === 0) return;
+    if (action === "delete" && !window.confirm(`Are you sure you want to permanently delete ${selected.length} selected users?`)) return;
+
+    try {
+      await Promise.all(
+        selected.map((id) => {
+          if (action === "delete") return api.delete(`/admin/users/${id}`);
+          if (action === "activate") return api.put(`/admin/users/${id}`, { isActive: true });
+          if (action === "deactivate") return api.put(`/admin/users/${id}`, { isActive: false });
+          return Promise.resolve();
+        })
+      );
+      toast.success(`Bulk ${action} completed successfully!`);
+      setSelected([]);
+      fetchUsers();
+    } catch (err) {
+      toast.error("Failed to perform bulk action");
     }
   };
 
@@ -293,9 +324,9 @@ export default function UserManagement() {
         {selected.length > 0 && (
           <div className="flex items-center gap-4 px-5 py-3 bg-indigo-500/10 border-b border-indigo-500/20">
             <span className="text-sm text-indigo-400 font-medium">{selected.length} selected</span>
-            <button className="text-xs text-emerald-400 hover:text-emerald-300 font-medium transition">Activate</button>
-            <button className="text-xs text-amber-400 hover:text-amber-300 font-medium transition">Deactivate</button>
-            <button className="text-xs text-red-400 hover:text-red-300 font-medium transition">Delete</button>
+            <button onClick={() => handleBulkAction("activate")} className="text-xs text-emerald-400 hover:text-emerald-300 font-medium transition">Activate</button>
+            <button onClick={() => handleBulkAction("deactivate")} className="text-xs text-amber-400 hover:text-amber-300 font-medium transition">Deactivate</button>
+            <button onClick={() => handleBulkAction("delete")} className="text-xs text-red-400 hover:text-red-300 font-medium transition">Delete</button>
           </div>
         )}
 
@@ -382,9 +413,9 @@ export default function UserManagement() {
                       {u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-IN") : "—"}
                     </td>
                     <td className="px-5 py-3.5">
-                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition">
+                      <div className="flex items-center justify-end gap-1 transition">
                         <button
-                          onClick={() => handleToggleActive(u._id)}
+                          onClick={() => handleToggleActive(u)}
                           title={u.isActive ? "Deactivate" : "Activate"}
                           className={`p-1.5 rounded-lg border transition ${u.isActive ? "hover:bg-amber-500/10 hover:border-amber-500/20 hover:text-amber-400" : "hover:bg-emerald-500/10 hover:border-emerald-500/20 hover:text-emerald-400"} bg-white/5 border-white/8 text-gray-500`}
                         >
@@ -396,12 +427,30 @@ export default function UserManagement() {
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
-                        <button
-                          onClick={() => handleDelete(u._id)}
-                          className="p-1.5 rounded-lg bg-white/5 border border-white/8 hover:bg-red-500/10 hover:border-red-500/20 hover:text-red-400 text-gray-500 transition"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {deleteConfirmId === u._id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleDelete(u._id)}
+                              className="px-2 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition"
+                            >
+                              Confirm Delete?
+                            </button>
+                            <button
+                              onClick={() => setDeleteConfirmId(null)}
+                              className="px-2 py-1 bg-white/10 hover:bg-white/20 text-gray-300 text-xs rounded-lg transition"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setDeleteConfirmId(u._id)}
+                            title="Delete user"
+                            className="p-1.5 rounded-lg bg-white/5 border border-white/8 hover:bg-red-500/10 hover:border-red-500/20 hover:text-red-400 text-gray-500 transition"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

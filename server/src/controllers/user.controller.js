@@ -41,9 +41,15 @@ export const updateUser = asyncHandler(async (req, res) => {
 });
 
 export const deleteUser = asyncHandler(async (req, res) => {
-  const user = await User.findByIdAndUpdate(req.params.id, { isActive: false });
-  if (!user) throw new AppError("User not found", 404);
-  res.json({ success: true, message: "User deactivated" });
+  const targetUser = await User.findById(req.params.id);
+  if (!targetUser) throw new AppError("User not found", 404);
+
+  if (req.user?.id === req.params.id || req.user?._id?.toString() === req.params.id) {
+    throw new AppError("You cannot delete your own account", 400);
+  }
+
+  await User.findByIdAndDelete(req.params.id);
+  res.json({ success: true, message: "User deleted successfully" });
 });
 
 export const changeUserRole = asyncHandler(async (req, res) => {

@@ -33,20 +33,6 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-// Fallback sample data when backend returns nothing
-const SAMPLE_CHAT = [
-  { date: "Mon", queries: 12 }, { date: "Tue", queries: 19 }, { date: "Wed", queries: 8 },
-  { date: "Thu", queries: 25 }, { date: "Fri", queries: 31 }, { date: "Sat", queries: 14 }, { date: "Sun", queries: 7 },
-];
-const SAMPLE_DOCS = [
-  { category: "Syllabus", count: 24 }, { category: "Exam Papers", count: 18 },
-  { category: "Notes", count: 35 }, { category: "Circulars", count: 12 },
-];
-const SAMPLE_ROLES = [
-  { name: "Student", value: 68 }, { name: "Faculty", value: 18 },
-  { name: "HOD", value: 6 }, { name: "Admin", value: 8 },
-];
-
 export default function AIAnalytics() {
   const { user } = useAuthStore();
   const [stats, setStats] = useState(null);
@@ -61,23 +47,16 @@ export default function AIAnalytics() {
       const res = await analyticsApi.getDashboard();
       setStats(res.data.data);
     } catch {
-      // Use sample data if analytics not ready
       setStats(null);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const chatData = stats?.chatActivity || SAMPLE_CHAT;
-  const docData = stats?.documentCategories || SAMPLE_DOCS;
-  const roleData = stats?.userRoles || SAMPLE_ROLES;
-  const topQueries = stats?.topQueries || [
-    "Minimum attendance for exams",
-    "Syllabus for MCA Sem 3",
-    "Exam schedule 2026",
-    "Leave application procedure",
-    "Fee structure",
-  ];
+  const chatData = stats?.chatActivity || [];
+  const docData = stats?.documentCategories || [];
+  const roleData = stats?.userRoles || [];
+  const topQueries = stats?.topQueries || [];
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">

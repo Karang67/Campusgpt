@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { protect, superAdminOnly } from "../middleware/auth.js";
 import {
-  getSystemHealth, getFeatureFlags, updateFeatureFlag, toggleFeatureFlag,
+  getSystemHealth, getFeatureFlags, getPublicFeatureFlags, updateFeatureFlag, toggleFeatureFlag,
   getApiKeys, createApiKey, deleteApiKey,
   getThemes, createTheme, activateTheme,
   getAuditLogs, getLogs, toggleMaintenanceMode,
@@ -9,6 +9,10 @@ import {
 } from "../controllers/superadmin.controller.js";
 
 const router = Router();
+
+// Public / Authenticated feature flag status
+router.get("/public-features", protect, getPublicFeatureFlags);
+
 router.use(protect, superAdminOnly);
 
 // System

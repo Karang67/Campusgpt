@@ -110,27 +110,12 @@ export const sendMessage = asyncHandler(async (req, res) => {
 // ─── Voice Input (Whisper STT) ─────────────────────────────────────────────────
 
 export const sendVoiceMessage = asyncHandler(async (req, res) => {
-  if (!req.file) throw new AppError("No audio file uploaded", 400);
-
-  try {
-    const OpenAI = (await import("openai")).default;
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-    const { Readable } = await import("stream");
-    const audioStream = Readable.from(req.file.buffer);
-    audioStream.path = "audio.webm"; // Whisper needs a filename hint
-
-    const transcription = await openai.audio.transcriptions.create({
-      file: audioStream,
-      model: "whisper-1",
-      language: "en",
-    });
-
-    res.json({ success: true, data: { transcript: transcription.text } });
-  } catch (err) {
-    logger.error(`[Chat] Whisper error: ${err.message}`);
-    throw new AppError("Voice transcription failed: " + err.message, 500);
-  }
+  // Voice transcription is handled client-side via the browser's Web Speech API.
+  // This endpoint is no longer needed with Gemini.
+  res.status(501).json({
+    success: false,
+    message: "Server-side voice transcription not available. Use browser Web Speech API.",
+  });
 });
 
 // ─── PDF Chat ──────────────────────────────────────────────────────────────────

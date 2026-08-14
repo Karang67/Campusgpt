@@ -1,8 +1,11 @@
+import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { AppError } from "../utils/AppError.js";
 import User from "../models/User.js";
 import Document from "../models/Document.js";
 import AuditLog from "../models/AuditLog.js";
 import Notification from "../models/Notification.js";
+import Department from "../models/Department.js";
 import { broadcast, emitToRole } from "../socket/index.js";
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
@@ -11,7 +14,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     User.countDocuments({ isActive: true }),
     Document.countDocuments({ status: "pending", isDeleted: false }),
     Document.countDocuments({ isDeleted: false }),
-    AuditLog.find().populate("user", "name email role").sort({ createdAt: -1 }).limit(10),
+    AuditLog.find().populate("user", "name email role").sort({ createdAt: -1 }).limit(10).lean(),
   ]);
   res.json({ success: true, data: { totalUsers, activeUsers, pendingDocs, totalDocs, recentActivity } });
 });
@@ -26,12 +29,8 @@ export const getAllUsers = asyncHandler(async (req, res) => {
     User.find(query).populate("department", "name code").skip(skip).limit(parseInt(limit)).sort({ createdAt: -1 }),
     User.countDocuments(query),
   ]);
-  res.json({ success: true, data: { users, total } });
+  res.json({ success: true, data: { users: users.map((u) => u.toPublicJSON ? u.toPublicJSON() : u), total } });
 });
-
-import mongoose from "mongoose";
-import Department from "../models/Department.js";
-import { AppError } from "../utils/AppError.js";
 
 export const createUser = asyncHandler(async (req, res) => {
   const { name, email, password, role, department } = req.body;
@@ -76,8 +75,18 @@ export const updateUser = asyncHandler(async (req, res) => {
 });
 
 export const deleteUser = asyncHandler(async (req, res) => {
-  await User.findByIdAndUpdate(req.params.id, { isActive: false });
-  res.json({ success: true, message: "User deactivated" });
+  const targetUser = await User.findById(req.params.id);
+  if (!targetUser) throw new AppError("User not found", 404);
+
+  const currentUserId = (req.user?.id || req.user?._id || "").toString();
+  const targetUserId = (req.params.id || "").toString();
+
+  if (currentUserId && currentUserId === targetUserId) {
+    throw new AppError("You cannot delete your own account", 400);
+  }
+
+  await User.findByIdAndDelete(req.params.id);
+  res.json({ success: true, message: "User deleted successfully" });
 });
 
 export const getAllDocuments = asyncHandler(async (req, res) => {

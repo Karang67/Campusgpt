@@ -19,7 +19,10 @@ server/.env
 server/.env.local
 
 # ── Logs ──────────────────────────────────────────────────────────
+logs/
+server/logs/
 *.log
+*-audit.json
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

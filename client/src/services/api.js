@@ -56,9 +56,10 @@ export const analyticsApi = {
 // ─── Admin ───────────────────────────────────────────────────────────────────
 export const adminApi = {
   getStats: () => api.get("/admin/stats"),
-  getUsers: (params) => api.get("/users", { params }),
-  updateUser: (id, data) => api.put(`/users/${id}`, data),
-  deleteUser: (id) => api.delete(`/users/${id}`),
+  getUsers: (params) => api.get("/admin/users", { params }),
+  createUser: (data) => api.post("/admin/users", data),
+  updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
+  deleteUser: (id) => api.delete(`/admin/users/${id}`),
   getDepartments: () => api.get("/departments"),
   createDepartment: (data) => api.post("/departments", data),
   updateDepartment: (id, data) => api.put(`/departments/${id}`, data),

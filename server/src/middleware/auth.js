@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
 
 /**
@@ -30,7 +31,14 @@ export const protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
-    req.user = decoded;
+
+    // Fetch fresh user from DB so req.user always has latest dept/role
+    const freshUser = await User.findById(decoded.id).select("-password -refreshToken -otp -otpExpiry -resetPasswordToken -resetPasswordExpiry").lean();
+    if (!freshUser || freshUser.isActive === false) {
+      return next(new AppError("User account not found or deactivated.", 401));
+    }
+
+    req.user = { ...decoded, ...freshUser, id: freshUser._id };
     next();
   } catch (err) {
     next(err);

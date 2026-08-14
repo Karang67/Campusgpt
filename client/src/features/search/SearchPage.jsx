@@ -6,19 +6,8 @@ import {
   Tag, Building2, Calendar, Download, Eye,
 } from "lucide-react";
 
-// ─── Mock search data ─────────────────────────────────────────────────────────
-const MOCK_RESULTS = [
-  { id: "1", title: "Operating Systems — Unit 3: Process Scheduling", type: "notes", department: "Computer Science", subject: "OS", uploadedBy: "Prof. Meera Nair", date: "2025-01-10", views: 342, tags: ["scheduling", "processes", "OS"], preview: "This unit covers various process scheduling algorithms including FCFS, SJF, Priority Scheduling, and Round Robin. Each algorithm is analyzed for throughput, waiting time, and response time..." },
-  { id: "2", title: "Data Structures — B.Tech Sem 3 Exam Syllabus 2025", type: "syllabus", department: "Computer Science", subject: "DS", uploadedBy: "Admin", date: "2025-01-08", views: 891, tags: ["exam", "syllabus", "2025"], preview: "Complete exam syllabus for Data Structures covering Arrays, Linked Lists, Stacks, Queues, Trees, Graphs, Sorting and Searching Algorithms..." },
-  { id: "3", title: "DBMS Lab Manual — Experiment 1 to 12", type: "lab", department: "Computer Science", subject: "DBMS", uploadedBy: "Prof. Rahul Singh", date: "2025-01-05", views: 567, tags: ["lab", "SQL", "DBMS"], preview: "Comprehensive lab manual for Database Management Systems. Covers SQL fundamentals, DDL, DML, DCL commands, Normalization, and ER diagram design..." },
-  { id: "4", title: "Computer Networks — TCP/IP Reference Notes", type: "notes", department: "Computer Science", subject: "CN", uploadedBy: "Prof. Anjali Gupta", date: "2024-12-28", views: 423, tags: ["networking", "TCP", "IP"], preview: "Detailed reference notes on TCP/IP protocol suite, OSI model, network layers, IP addressing, subnetting, and routing protocols..." },
-  { id: "5", title: "Machine Learning — Module 2: Supervised Learning", type: "notes", department: "Computer Science", subject: "ML", uploadedBy: "Prof. Vikram Das", date: "2024-12-20", views: 298, tags: ["machine learning", "supervised", "algorithms"], preview: "Covers supervised learning algorithms including Linear Regression, Logistic Regression, Decision Trees, Random Forests, and SVM with practical examples..." },
-  { id: "6", title: "Mathematics — Fourier Transform Practice Problems", type: "assignment", department: "Mathematics", subject: "M3", uploadedBy: "Prof. Sunita Pillai", date: "2024-12-15", views: 187, tags: ["math", "fourier", "practice"], preview: "Set of 50 practice problems on Fourier Series and Fourier Transform with step-by-step solutions and important theorems..." },
-];
-
-const TRENDING = ["Operating Systems", "DBMS Notes", "Exam Syllabus 2025", "Data Structures", "Machine Learning", "CN Lab Manual", "ML Algorithms", "Python Notes"];
-
-const RECENT_SEARCHES = ["OS scheduling algorithms", "DBMS normalization", "TCP/IP notes"];
+const TRENDING = ["Operating Systems", "DBMS Notes", "Exam Syllabus 2026", "Data Structures", "Machine Learning", "CN Lab Manual", "ML Algorithms", "Python Notes"];
+const RECENT_SEARCHES = [];
 
 const TYPE_CONFIG = {
   notes: { label: "Notes", color: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20" },
@@ -28,7 +17,7 @@ const TYPE_CONFIG = {
   circular: { label: "Circular", color: "bg-blue-500/10 text-blue-400 border-blue-500/20" },
 };
 
-function ResultCard({ result, query }) {
+const ResultCard = React.memo(function ResultCard({ result, query }) {
   const tc = TYPE_CONFIG[result.type] || TYPE_CONFIG.notes;
 
   // Highlight matching text
@@ -95,7 +84,7 @@ function ResultCard({ result, query }) {
       </div>
     </div>
   );
-}
+});
 
 function EmptyState({ query }) {
   return (

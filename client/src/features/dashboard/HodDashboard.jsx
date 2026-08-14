@@ -261,16 +261,7 @@ export default function HodDashboard() {
     window.open(`${import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"}/hod/reports?type=${type}&format=${format}`, "_blank");
   };
 
-  // Mock Performance Data
-  const queryPerfData = [
-    { name: "Mon", queries: 40, responseTime: 38 },
-    { name: "Tue", queries: 55, responseTime: 42 },
-    { name: "Wed", queries: 80, responseTime: 45 },
-    { name: "Thu", queries: 64, responseTime: 39 },
-    { name: "Fri", queries: 92, responseTime: 41 },
-    { name: "Sat", queries: 32, responseTime: 35 },
-    { name: "Sun", queries: 25, responseTime: 30 }
-  ];
+  const queryPerfData = stats?.queryPerfData || [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6 text-white min-h-screen bg-[#07070f]">

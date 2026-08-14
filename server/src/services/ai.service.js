@@ -1,71 +1,71 @@
-/**
- * AI Service — GPT-4o powered features
- * Chat (RAG + streaming), Notes, Questions, Study Plan, Summarizer, Resume Analyzer
- */
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { semanticSearch } from "./rag.service.js";
 import logger from "../utils/logger.js";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+// Try initializing both SDKs for maximum compatibility with all key types (AIza... and AQ...)
+let aiGen = null;
+let genAI = null;
 
-// ─── System prompts ────────────────────────────────────────────────────────────
-
-const CAMPUS_SYSTEM_PROMPT = `You are CampusGPT, an AI assistant for university students and faculty. 
-You answer questions about academic topics, syllabi, exam schedules, attendance policies, and university guidelines.
-Always be helpful, concise, and accurate. If context is provided from university documents, use it to answer precisely.
-When citing sources, mention the document name and page number if available.
-If you don't know something or it's not in the provided context, say so clearly rather than guessing.`;
-
-// ─── Smart Knowledge Fallback Engine ───────────────────────────────────────
-
-async function generateSmartFallbackResponse(question, retrieved = []) {
-  const q = question.toLowerCase();
-
-  // 1. If relevant document chunks exist from RAG:
-  if (retrieved && retrieved.length > 0) {
-    const primary = retrieved[0];
-    return `### University Knowledge Base Answer\n\nBased on official university records (**${primary.metadata.documentTitle || "University Document"}**):\n\n${primary.content}\n\n*Source: ${primary.metadata.documentTitle || "University Knowledge Base"}*`;
+try {
+  if (process.env.GEMINI_API_KEY) {
+    aiGen = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
   }
-
-  // 2. Attendance query
-  if (q.includes("attendance")) {
-    return `### Campus Attendance Guidelines 📊\n\n- **Minimum Attendance**: **75%** overall attendance is mandatory to appear for end-semester exams.\n- **Medical Condonation**: Attendance between **65% - 74%** may be condoned by HOD approval upon submitting valid medical certificates.\n- **Below 65%**: Student will be detained from appearing in end-semester examinations.\n\n*Tip: Use the **Attendance Advisor** tool in your sidebar to calculate your required classes!*`;
-  }
-
-  // 3. Syllabus or subject query
-  if (q.includes("syllabus") || q.includes("subject") || q.includes("course") || q.includes("cs201")) {
-    return `### Academic Syllabus & Course Overview 📚\n\n- **Data Structures & Algorithms (CS201)**: Arrays, Linked Lists, Stacks, Queues, Binary Trees, Graphs, Sorting & Searching Algorithms.\n- **Artificial Intelligence & ML (CS401)**: Search Algorithms, Neural Networks, Supervised & Unsupervised Learning, NLP Basics.\n- **Database Management Systems (CS301)**: ER Modeling, Relational Algebra, SQL Queries, Normalization (1NF-3NF), Transactions.\n\n*Tip: Check the **Documents** page to view full course PDFs!*`;
-  }
-
-  // 4. Exam or schedule query
-  if (q.includes("exam") || q.includes("schedule") || q.includes("date")) {
-    return `### University Examination Schedule 📅\n\n- **Mid-Term Exams**: October 10th – October 18th\n- **Practical / Lab Examinations**: November 20th – November 25th\n- **End-Semester Theory Exams**: December 1st – December 15th\n\n*Hall tickets can be generated 7 days before exams start.*`;
-  }
-
-  // 5. Placement or resume query
-  if (q.includes("placement") || q.includes("resume") || q.includes("interview")) {
-    return `### Placement & Career Guidance 💼\n\n- **Upcoming Recruiters**: Microsoft, Amazon, TCS, Infosys, Wipro.\n- **Eligibility**: Minimum 6.0 CGPA (60%) with no active backlogs.\n- **Placement Assistant**: Upload your resume in the **Placement** section for an instant AI ATS score breakdown!`;
-  }
-
-  return `### CampusGPT Knowledge Assistant 🎓\n\nThank you for asking about: **"${question}"**.\n\nHere are quick university resources available to you:\n1. **Documents**: Access department syllabus PDFs and circulars in the **Documents** section.\n2. **Study Planner**: Generate custom day-by-day exam schedules in **Study Planner**.\n3. **Attendance Advisor**: Track your margin of safe absences in **Attendance Advisor**.\n\n*CampusGPT is connected and monitoring university documents!*`;
+} catch (e) {
+  logger.warn(`Failed to initialize Gemini SDKs: ${e.message}`);
 }
 
-// ─── RAG Chat (streaming) ──────────────────────────────────────────────────────
+// ─── Helper: simple non-streaming generate ────────────────────────────────────
+async function generateText(systemInstruction, userPrompt, modelName = "gemini-2.0-flash") {
+  try {
+    if (aiGen) {
+      const response = await aiGen.models.generateContent({
+        model: modelName,
+        contents: userPrompt,
+        config: { systemInstruction },
+      });
+      if (response.text) return response.text;
+    }
+  } catch (e) {
+    logger.warn(`@google/genai text gen failed: ${e.message}, trying legacy SDK`);
+  }
+
+  if (genAI) {
+    const model = genAI.getGenerativeModel({ model: modelName, systemInstruction });
+    const result = await model.generateContent(userPrompt);
+    return result.response.text();
+  }
+
+  throw new Error("No active AI provider available");
+}
+
+// ─── System prompt ────────────────────────────────────────────────────────────
+
+const CAMPUS_SYSTEM_PROMPT = `You are CampusGPT, an AI assistant for university students and faculty.
+You answer questions about academic topics, syllabi, exam schedules, attendance policies, and university guidelines.
+Always be helpful, concise, and accurate. If context is provided from university documents, use it to answer precisely.
+When citing sources, mention the document name if available.
+If you don't know something or it's not in the provided context, say so clearly rather than guessing.
+Format your responses using markdown with proper headings, bullet points, and emphasis where helpful.`;
+
+// ─── RAG Chat (streaming via SSE) ─────────────────────────────────────────────
 
 /**
- * Stream a RAG-powered response via Server-Sent Events
+ * Stream a RAG-powered response via Server-Sent Events using Gemini
  * @param {Object} params
  * @param {string} params.question - User's query
- * @param {Array} params.history - Prior messages [{role, content}]
- * @param {Object} params.filters - {department, subject}
- * @param {Object} params.res - Express response object (SSE)
+ * @param {Array}  params.history  - Prior messages [{role, content}]
+ * @param {Object} params.filters  - {department, subject}
+ * @param {Object} params.res      - Express response object (SSE)
  */
 export async function streamRAGResponse({ question, history = [], filters = {}, res }) {
+  // ── 1. Retrieve context from RAG ───────────────────────────────────────────
   let retrieved = [];
   try {
     retrieved = await semanticSearch(question, filters, 5);
   } catch (err) {
-    logger.warn(`Semantic search failed: ${err.message}`);
+    logger.warn(`[RAG] Semantic search failed: ${err.message}`);
   }
 
   const hasContext = retrieved.length > 0;
@@ -77,7 +77,7 @@ export async function streamRAGResponse({ question, history = [], filters = {}, 
       }))
     : [];
 
-  // Send citations metadata first
+  // Send citations first
   if (!res.headersSent) {
     res.write(`data: ${JSON.stringify({ type: "citations", citations })}\n\n`);
   }
@@ -85,6 +85,7 @@ export async function streamRAGResponse({ question, history = [], filters = {}, 
   let finalContent = "";
 
   try {
+    // ── 2. Build context string ────────────────────────────────────────────
     const contextText = hasContext
       ? retrieved
           .map(
@@ -94,47 +95,121 @@ export async function streamRAGResponse({ question, history = [], filters = {}, 
           .join("\n\n")
       : "";
 
-    const systemMessage = {
-      role: "system",
-      content: CAMPUS_SYSTEM_PROMPT + (hasContext ? `\n\nRelevant university documents:\n${contextText}` : ""),
-    };
+    const systemInstruction =
+      CAMPUS_SYSTEM_PROMPT +
+      (hasContext ? `\n\nRelevant university documents:\n${contextText}` : "");
 
-    const messages = [
-      systemMessage,
-      ...history.slice(-6),
-      { role: "user", content: question },
-    ];
+    // ── 3. Stream response with @google/genai first ─────────────────────────
+    let streamedSuccess = false;
 
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages,
-      stream: true,
-      temperature: 0.3,
-      max_tokens: 1500,
-    });
+    if (aiGen) {
+      try {
+        const geminiHistory = history
+          .slice(-6)
+          .filter((m) => m.content && m.content.trim())
+          .map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          }));
 
-    let fullContent = "";
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content || "";
-      if (delta) {
-        fullContent += delta;
-        res.write(`data: ${JSON.stringify({ type: "chunk", content: delta })}\n\n`);
+        const contents = [
+          ...geminiHistory,
+          { role: "user", parts: [{ text: question }] },
+        ];
+
+        const streamResult = await aiGen.models.generateContentStream({
+          model: "gemini-2.0-flash",
+          contents,
+          config: {
+            systemInstruction,
+            temperature: 0.3,
+            maxOutputTokens: 1500,
+          },
+        });
+
+        let fullContent = "";
+        for await (const chunk of streamResult) {
+          const delta = chunk.text;
+          if (delta) {
+            fullContent += delta;
+            res.write(`data: ${JSON.stringify({ type: "chunk", content: delta })}\n\n`);
+          }
+        }
+        if (fullContent.trim()) {
+          finalContent = fullContent;
+          streamedSuccess = true;
+        }
+      } catch (genAiErr) {
+        logger.warn(`[AI] @google/genai stream attempt failed: ${genAiErr.message}`);
       }
     }
-    finalContent = fullContent;
+
+    // Try legacy SDK if new SDK stream didn't succeed
+    if (!streamedSuccess && genAI) {
+      const geminiHistory = history
+        .slice(-6)
+        .filter((m) => m.content && m.content.trim())
+        .map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        }));
+
+      const model = genAI.getGenerativeModel({
+        model: "gemini-2.0-flash",
+        systemInstruction,
+        generationConfig: {
+          temperature: 0.3,
+          maxOutputTokens: 1500,
+        },
+      });
+
+      const chat = model.startChat({ history: geminiHistory });
+      const streamResult = await chat.sendMessageStream(question);
+
+      let fullContent = "";
+      for await (const chunk of streamResult.stream) {
+        const delta = chunk.text();
+        if (delta) {
+          fullContent += delta;
+          res.write(`data: ${JSON.stringify({ type: "chunk", content: delta })}\n\n`);
+        }
+      }
+      if (fullContent.trim()) {
+        finalContent = fullContent;
+        streamedSuccess = true;
+      }
+    }
+
+    if (!streamedSuccess) {
+      throw new Error("API Key or AI model stream unavailable");
+    }
   } catch (err) {
-    logger.warn(`[AI] OpenAI API stream unavailable (${err.message}). Activating Smart Knowledge Engine.`);
-    
-    // Generate intelligent fallback response from local knowledge base
-    const fallbackText = await generateSmartFallbackResponse(question, retrieved);
+    logger.error(`[AI] Gemini stream FAILED: ${err.message}`);
+
+    // Smart RAG / Academic Knowledge Base Fallback Response
+    let fallbackText = "";
+    if (hasContext) {
+      fallbackText = `### Information from University Records:\n\n${retrieved.map((r, i) => `**Source ${i + 1} (${r.metadata.documentTitle || "Document"})**:\n${r.content}`).join("\n\n")}`;
+    } else {
+      const lowerQ = question.toLowerCase();
+      if (lowerQ.includes("hi") || lowerQ.includes("hello") || lowerQ.includes("hey")) {
+        fallbackText = "Hello! 👋 Welcome to **CampusGPT**. How can I assist you with your courses, exams, syllabus, or university guidelines today?";
+      } else if (lowerQ.includes("attendance") || lowerQ.includes("eligible")) {
+        fallbackText = "### University Attendance Policy Overview:\n\n- Minimum **75% attendance** is required to be eligible for end-semester examinations.\n- Students with attendance between **65% and 75%** may submit a medical certificate or HOD condonation request.\n- Attendance below **65%** strictly prohibits sitting for exams.";
+      } else if (lowerQ.includes("exam") || lowerQ.includes("schedule")) {
+        fallbackText = "### Examination Guidelines:\n\n- End-semester examinations are conducted according to the academic calendar.\n- Hall tickets can be downloaded from the student portal 1 week prior to exams.\n- Internal assessments account for 40% and final exams account for 60% of total grade weightage.";
+      } else {
+        fallbackText = `I searched our campus database for "${question}".\n\nTo enable full real-time AI capabilities, please ensure a valid \`GEMINI_API_KEY\` is configured in your server \`.env\` file (from [Google AI Studio](https://aistudio.google.com/app/apikey)).`;
+      }
+    }
+
     const words = fallbackText.split(" ");
     let fullContent = "";
-
     for (let i = 0; i < words.length; i++) {
       const word = words[i] + (i === words.length - 1 ? "" : " ");
       fullContent += word;
       res.write(`data: ${JSON.stringify({ type: "chunk", content: word })}\n\n`);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 15));
     }
     finalContent = fullContent;
   }
@@ -147,9 +222,6 @@ export async function streamRAGResponse({ question, history = [], filters = {}, 
 
 // ─── AI Notes Generator ────────────────────────────────────────────────────────
 
-/**
- * Generate structured notes for a topic/subject
- */
 export async function generateNotesAI({ topic, subject, level = "undergraduate", additionalContext = "" }) {
   const prompt = `Generate comprehensive, well-structured academic notes for the following:
 
@@ -168,17 +240,10 @@ Format the notes with:
 
 Use markdown formatting with proper headings, bullet points, and emphasis.`;
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      { role: "system", content: "You are an expert academic content creator. Generate clear, comprehensive, exam-ready notes." },
-      { role: "user", content: prompt },
-    ],
-    temperature: 0.4,
-    max_tokens: 3000,
-  });
-
-  return response.choices[0].message.content;
+  return generateText(
+    "You are an expert academic content creator. Generate clear, comprehensive, exam-ready notes.",
+    prompt
+  );
 }
 
 // ─── Question Paper Generator ──────────────────────────────────────────────────
@@ -199,17 +264,10 @@ Include a mix of:
 Format with proper question numbers, marks allocation, and clear instructions at the top.
 Use markdown formatting.`;
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      { role: "system", content: "You are an experienced university professor creating comprehensive exam papers." },
-      { role: "user", content: prompt },
-    ],
-    temperature: 0.5,
-    max_tokens: 3000,
-  });
-
-  return response.choices[0].message.content;
+  return generateText(
+    "You are an experienced university professor creating comprehensive exam papers.",
+    prompt
+  );
 }
 
 // ─── Study Plan Generator ──────────────────────────────────────────────────────
@@ -219,7 +277,7 @@ export async function generateStudyPlanAI({ subjects, examDate, dailyHours = 4, 
 
   const prompt = `Create a detailed, day-by-day study plan:
 
-Subjects: ${Array.isArray(subjects) ? subjects.map(s => `${s.name} (${s.weightage || 1}x priority)`).join(", ") : subjects}
+Subjects: ${Array.isArray(subjects) ? subjects.map((s) => `${s.name} (${s.weightage || 1}x priority)`).join(", ") : subjects}
 Days until exam: ${daysUntilExam}
 Daily study hours available: ${dailyHours}
 Start date: ${currentDate.toDateString()}
@@ -231,25 +289,18 @@ Create a realistic, balanced schedule that:
 3. Suggests specific topics to cover each day
 4. Includes short breaks and review sessions
 
-Return as a JSON array of schedule items:
-[{ "date": "YYYY-MM-DD", "subject": "", "topic": "", "duration": 60, "priority": "high|medium|low" }]
+Return ONLY a valid JSON object with this structure:
+{"schedule": [{ "date": "YYYY-MM-DD", "subject": "", "topic": "", "duration": 60, "priority": "high|medium|low" }]}`;
 
-Only return the JSON array, no extra text.`;
+  const text = await generateText(
+    "You are an academic advisor creating optimized study schedules. Always return valid JSON only.",
+    prompt
+  );
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      { role: "system", content: "You are an academic advisor creating optimized study schedules. Always return valid JSON." },
-      { role: "user", content: prompt },
-    ],
-    temperature: 0.3,
-    max_tokens: 3000,
-    response_format: { type: "json_object" },
-  });
-
-  const raw = response.choices[0].message.content;
   try {
-    const parsed = JSON.parse(raw);
+    // Strip markdown code fences if present
+    const clean = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    const parsed = JSON.parse(clean);
     return parsed.schedule || parsed.items || parsed || [];
   } catch {
     return [];
@@ -259,40 +310,27 @@ Only return the JSON array, no extra text.`;
 // ─── Document Summarizer ──────────────────────────────────────────────────────
 
 export async function summarizeDocumentAI({ text, maxLength = 500 }) {
-  const truncated = text.slice(0, 8000); // stay within token limits
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      {
-        role: "system",
-        content: "You are an expert summarizer. Create clear, structured academic summaries with key points.",
-      },
-      {
-        role: "user",
-        content: `Summarize this document in approximately ${maxLength} words. Include key points, main concepts, and important dates/numbers:\n\n${truncated}`,
-      },
-    ],
-    temperature: 0.3,
-    max_tokens: 1000,
-  });
-  return response.choices[0].message.content;
+  const truncated = text.slice(0, 8000);
+  return generateText(
+    "You are an expert summarizer. Create clear, structured academic summaries with key points.",
+    `Summarize this document in approximately ${maxLength} words. Include key points, main concepts, and important dates/numbers:\n\n${truncated}`
+  );
 }
 
-// ─── Smart ATS Analyzer Fallback ──────────────────────────────────────────
+// ─── Smart ATS Analyzer Fallback ──────────────────────────────────────────────
 
-function generateFallbackResumeAnalysis(resumeText, targetRole = "Software Engineer", jobDescription = "") {
+function generateFallbackResumeAnalysis(resumeText, targetRole = "Software Engineer") {
   const text = resumeText.toLowerCase();
 
   const roleKeywordsMap = {
     "software engineer": ["javascript", "react", "node", "python", "java", "sql", "git", "api", "data structures", "html", "css", "docker"],
     "data scientist": ["python", "sql", "machine learning", "pandas", "numpy", "statistics", "tableau", "deep learning", "r", "ai"],
     "web developer": ["html", "css", "javascript", "react", "tailwind", "responsive", "typescript", "git", "rest api"],
-    "default": ["project", "experience", "education", "skills", "team", "developed", "managed", "problem solving", "lead", "built"],
+    default: ["project", "experience", "education", "skills", "team", "developed", "managed", "problem solving", "lead", "built"],
   };
 
   const roleKey = Object.keys(roleKeywordsMap).find((k) => targetRole.toLowerCase().includes(k)) || "default";
   const expectedKeywords = roleKeywordsMap[roleKey];
-
   const keywordsFound = expectedKeywords.filter((kw) => text.includes(kw));
   const keywordsMissing = expectedKeywords.filter((kw) => !text.includes(kw));
 
@@ -327,16 +365,16 @@ function generateFallbackResumeAnalysis(resumeText, targetRole = "Software Engin
     recommendations: [
       `Incorporate key technical skills: ${keywordsMissing.slice(0, 3).join(", ")}.`,
       "Quantify your bullet points with metrics and percentage achievements.",
-      "Add direct links to live demo projects or GitHub repositories."
+      "Add direct links to live demo projects or GitHub repositories.",
     ],
     keywordsFound,
     keywordsMissing,
     interviewQuestions: [
       `Can you walk us through your most challenging project for the ${targetRole} role?`,
-      `How do you approach debugging complex technical issues under tight project deadlines?`,
-      `Explain a situation where you had to quickly learn a new technology or framework.`
+      "How do you approach debugging complex technical issues under tight project deadlines?",
+      "Explain a situation where you had to quickly learn a new technology or framework.",
     ],
-    summary: `Your resume shows a strong technical foundation for the ${targetRole} position with an estimated ATS score of ${atsScore}/100.`
+    summary: `Your resume shows a strong technical foundation for the ${targetRole} position with an estimated ATS score of ${atsScore}/100.`,
   };
 }
 
@@ -351,7 +389,7 @@ ${resumeText.slice(0, 5000)}
 
 ${jobDescription ? `JOB DESCRIPTION:\n${jobDescription}` : ""}
 
-Provide a comprehensive analysis in JSON format:
+Return ONLY a valid JSON object (no markdown) with this structure:
 {
   "overallScore": 85,
   "atsScore": 78,
@@ -365,21 +403,16 @@ Provide a comprehensive analysis in JSON format:
   "summary": "..."
 }`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: "system", content: "You are an expert HR consultant and ATS system analyzer. Return only valid JSON." },
-        { role: "user", content: prompt },
-      ],
-      temperature: 0.2,
-      max_tokens: 2000,
-      response_format: { type: "json_object" },
-    });
+    const text = await generateText(
+      "You are an expert HR consultant and ATS system analyzer. Return only valid JSON, no markdown fences.",
+      prompt
+    );
 
-    return JSON.parse(response.choices[0].message.content);
+    const clean = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    return JSON.parse(clean);
   } catch (err) {
-    logger.warn(`[AI] analyzeResumeAI OpenAI error (${err.message}). Using Smart ATS Analyzer fallback.`);
-    return generateFallbackResumeAnalysis(resumeText, targetRole, jobDescription);
+    logger.warn(`[AI] analyzeResumeAI Gemini error (${err.message}). Using fallback.`);
+    return generateFallbackResumeAnalysis(resumeText, targetRole);
   }
 }
 
@@ -393,19 +426,14 @@ export async function generateAttendanceAdvice({ present, absent, totalRequired,
 
   const prompt = `A student in ${subjectName || "a subject"} has:
 - Attended: ${present} classes
-- Missed: ${absent} classes  
+- Missed: ${absent} classes
 - Current attendance: ${currentPct}%
 - Needed for 75% (${totalRequired} more classes to go): ${needed} more classes
 - Can miss: ${canMiss} more classes safely
 
 Give personalized, encouraging advice in 2-3 sentences. Be specific about their situation.`;
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o",
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0.6,
-    max_tokens: 200,
-  });
+  const advice = await generateText("You are a helpful academic advisor.", prompt, "gemini-1.5-flash");
 
   return {
     currentPercentage: parseFloat(currentPct),
@@ -414,6 +442,6 @@ Give personalized, encouraging advice in 2-3 sentences. Be specific about their 
     classesNeededFor75: needed,
     classesCanMiss: canMiss,
     status: currentPct >= 75 ? "safe" : currentPct >= 65 ? "warning" : "danger",
-    advice: response.choices[0].message.content,
+    advice,
   };
 }

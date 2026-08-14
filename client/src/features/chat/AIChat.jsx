@@ -44,6 +44,7 @@ export default function AIChat() {
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const currentAudioRef = useRef(null);
+  const recognitionRef = useRef(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const abortRef = useRef(null);
@@ -56,101 +57,71 @@ export default function AIChat() {
     };
   }, []);
 
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioChunksRef.current = [];
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
-      
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-        await uploadVoice(audioBlob);
-        stream.getTracks().forEach((track) => track.stop());
-      };
-
-      mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start();
-      setIsRecording(true);
-      toast.success("Voice recording started...");
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to access microphone. Please check permissions.");
+  const startRecording = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.error("Voice input is not supported in this browser. Try Chrome.");
+      return;
     }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-US";
+
+    recognition.onstart = () => {
+      setIsRecording(true);
+      toast.success("Listening... speak now!");
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      if (transcript.trim()) {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        toast.success("Voice captured!");
+      }
+    };
+
+    recognition.onerror = (event) => {
+      toast.error(`Voice error: ${event.error}`);
+      setIsRecording(false);
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      mediaRecorderRef.current.stop();
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
       setIsRecording(false);
     }
   };
 
-  const uploadVoice = async (blob) => {
-    setIsTranscribing(true);
-    const formData = new FormData();
-    formData.append("audio", blob, "audio.webm");
-
-    try {
-      const token = localStorage.getItem("token");
-      const res = await api.post("/chat/voice", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-      const text = res.data.data?.transcript || "";
-      if (text.trim()) {
-        setInput((prev) => (prev ? `${prev} ${text}` : text));
-        toast.success("Speech transcribed successfully!");
-      } else {
-        toast.error("No speech detected.");
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to transcribe speech");
-    } finally {
-      setIsTranscribing(false);
-    }
-  };
-
-  const playTTS = async (text, index) => {
+  const playTTS = (text, index) => {
     if (playingMsgIndex === index) {
-      if (currentAudioRef.current) {
-        currentAudioRef.current.pause();
-        currentAudioRef.current = null;
-      }
+      window.speechSynthesis.cancel();
       setPlayingMsgIndex(null);
       return;
     }
 
-    if (currentAudioRef.current) {
-      currentAudioRef.current.pause();
-    }
-
+    window.speechSynthesis.cancel();
     setPlayingMsgIndex(index);
-    try {
-      const res = await api.post("/ai/tts", { text }, { responseType: "blob" });
-      const blob = new Blob([res.data], { type: "audio/mpeg" });
-      const audioUrl = URL.createObjectURL(blob);
-      const audio = new Audio(audioUrl);
-      currentAudioRef.current = audio;
 
-      audio.onended = () => {
-        setPlayingMsgIndex(null);
-        currentAudioRef.current = null;
-      };
-
-      await audio.play();
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to play audio text-to-speech");
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    utterance.onend = () => setPlayingMsgIndex(null);
+    utterance.onerror = () => {
       setPlayingMsgIndex(null);
-    }
+      toast.error("Text-to-speech failed");
+    };
+    window.speechSynthesis.speak(utterance);
   };
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -240,7 +211,7 @@ export default function AIChat() {
     try {
       const token = localStorage.getItem("token");
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"}/chat/sessions/${currentSession._id}/message`,
+        `/api/v1/chat/sessions/${currentSession._id}/message`,
         {
           method: "POST",
           headers: {
